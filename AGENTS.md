@@ -29,9 +29,10 @@ New behaviour in the dictation flow starts as an event or effect in
 - `mac/package` builds and signs `mac/dist/Undertone.app`.
 - `mac/open-check` opens the packaged app with data saved by each version in `mac/SavedData`. When a
   release changes what is saved, add a folder for the version before it; never edit an old one.
-- To release, raise `version` in `Cargo.toml` and merge. `release.yml` builds, signs, opens and
-  publishes it, and installed apps offer the update. It refuses a different signing certificate or
-  update key, because Macs would lose their permissions or refuse every later update.
+- Merging never releases. When the user asks for a release, run
+  `gh workflow run release.yml -f version=2.0.1`, or push that tag on a main commit. Add
+  `-f rehearse=true` to try everything except publishing. It refuses an older version, and a
+  different certificate or update key, because Macs would lose their permissions or later updates.
 - Prove a change in the real app with the `verify-undertone` skill.
 
 ## Rules

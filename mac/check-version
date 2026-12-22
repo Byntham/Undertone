@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+wanted="${1:?usage: mac/check-version <wanted> <newest released>}"
+wanted="${wanted#v}"
+newest="${2:?usage: mac/check-version <wanted> <newest released>}"
+newest="${newest#v}"
+
+if [[ ! "$wanted" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "\"$wanted\" is not a version like 2.0.1." >&2
+    exit 1
+fi
+highest="$(printf '%s\n%s\n' "$wanted" "$newest" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)"
+if [[ "$wanted" == "$newest" || "$highest" != "$wanted" ]]; then
+    echo "$wanted is not newer than $newest, so installed apps would ignore it." >&2
+    exit 1
+fi
