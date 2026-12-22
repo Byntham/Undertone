@@ -271,13 +271,19 @@ impl Dictation {
     fn cancel(&mut self, now: Moment, reaction: &mut Reaction) {
         let Some(recording) = &mut self.recording else {
             self.notice = None;
-            for Pending { take, .. } in self.pending.drain(..) {
-                reaction.actions.push(Effect::CancelTranscription { take });
-                reaction.actions.push(Effect::Conclude {
-                    take,
-                    verdict: Verdict::Cancelled,
-                });
-            }
+            self.pending.retain(|pending| {
+                let is_ready = matches!(pending.stage, Stage::Ready(_));
+                if !is_ready {
+                    let take = pending.take;
+                    reaction.actions.push(Effect::CancelTranscription { take });
+                    reaction.actions.push(Effect::Conclude {
+                        take,
+                        verdict: Verdict::Cancelled,
+                    });
+                }
+                is_ready
+            });
+            self.paste_ready(reaction);
             return;
         };
         if recording.mode == Mode::ConfirmingDiscard {

@@ -14,6 +14,7 @@ public final class Library {
     public private(set) var deleted: Dictated?
     @ObservationIgnored private let deletion = Delay()
     @ObservationIgnored private let engine: Engine
+    @ObservationIgnored private var checking: Set<ProviderKind> = []
 
     public init(engine: Engine) {
         self.engine = engine
@@ -34,11 +35,27 @@ public final class Library {
     }
 
     public func refreshProviders() async {
+        await check(ProviderKind.all)
+    }
+
+    public func recheckUnavailableProviders() async {
+        let unavailable = ProviderKind.all.filter { provider in
+            if case .unavailable = statuses[provider] { true } else { false }
+        }
+        for provider in unavailable { statuses[provider] = nil }
+        await check(unavailable)
+    }
+
+    private func check(_ providers: [ProviderKind]) async {
+        let idle = providers.filter { checking.insert($0).inserted }
         await withTaskGroup(of: (ProviderKind, ProviderStatus).self) { [engine] group in
-            for provider in ProviderKind.all {
+            for provider in idle {
                 group.addTask { (provider, await Self.status(of: provider, from: engine)) }
             }
-            for await (provider, status) in group { statuses[provider] = status }
+            for await (provider, status) in group {
+                statuses[provider] = status
+                checking.remove(provider)
+            }
         }
     }
 

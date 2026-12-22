@@ -519,3 +519,47 @@ fn a_late_second_answer_cannot_replace_the_first() {
         "#]],
     );
 }
+
+#[test]
+fn escape_cancels_the_slow_dictation_but_pastes_the_finished_one_behind_it() {
+    check(
+        &[
+            (0, Event::TogglePressed),
+            (1_000, Event::TogglePressed),
+            (1_010, finished(1)),
+            (1_500, Event::TogglePressed),
+            (2_500, Event::TogglePressed),
+            (2_510, finished(2)),
+            (3_000, text(2, "Second.")),
+            (3_500, Event::EscapePressed),
+        ],
+        &expect![[r#"
+            0 TogglePressed
+                StartRecorder { take: TakeId(1) }
+                Show(Listening { trigger: Toggle })
+            1000 TogglePressed
+                FinishRecorder { take: TakeId(1) }
+                Show(Processing { backup: false })
+                Play(Stop)
+            1010 RecorderFinished { take: TakeId(1), heard_speech: true }
+                Transcribe { take: TakeId(1), route: Primary }
+            1500 TogglePressed
+                StartRecorder { take: TakeId(2) }
+                Show(Listening { trigger: Toggle })
+            2500 TogglePressed
+                FinishRecorder { take: TakeId(2) }
+                Show(Processing { backup: false })
+                Play(Stop)
+            2510 RecorderFinished { take: TakeId(2), heard_speech: true }
+                Transcribe { take: TakeId(2), route: Primary }
+            3000 Transcribed { take: TakeId(2), route: Primary, text: "Second." }
+                Conclude { take: TakeId(2), verdict: Transcribed { route: Primary, text: "Second." } }
+            3500 EscapePressed
+                CancelTranscription { take: TakeId(1) }
+                Conclude { take: TakeId(1), verdict: Cancelled }
+                Paste { take: TakeId(2), text: "Second." }
+                Show(Hidden)
+                Play(Finish)
+        "#]],
+    );
+}
