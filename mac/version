@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+in_source="$(sed -n 's/^version = "\(.*\)"/\1/p' "$(dirname "$0")/../Cargo.toml" | head -1)"
+version="${VERSION:-$in_source}"
+echo "${version#v}"

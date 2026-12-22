@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+version="$(./version)"
+app="dist/Undertone.app"
+framework="$app/Contents/Frameworks/Sparkle.framework"
+
+./generate-bridge
+swift build --configuration release --quiet
+products="$(swift build --configuration release --show-bin-path)"
+
+rm -rf dist
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
+cp "$products/Undertone" "$app/Contents/MacOS/Undertone"
+sed "s/VERSION/$version/" Resources/Info.plist > "$app/Contents/Info.plist"
+ditto .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework "$framework"
+"$products/IconMaker" dist/Undertone.iconset
+iconutil --convert icns --output "$app/Contents/Resources/Undertone.icns" dist/Undertone.iconset
+rm -r dist/Undertone.iconset
+
+{ read -r identity && read -r keychain; } < <(./signing-identity)
+searched=()
+while read -r listed; do searched+=("$listed"); done \
+    < <(security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//')
+trap 'security list-keychains -d user -s "${searched[@]}"' EXIT
+security list-keychains -d user -s "${searched[@]}" "$keychain"
+
+sign() { codesign --force --options runtime --timestamp=none --keychain "$keychain" --sign "$identity" "$@"; }
+for part in XPCServices/Downloader.xpc XPCServices/Installer.xpc Updater.app Autoupdate; do
+    sign --preserve-metadata=entitlements "$framework/Versions/B/$part"
+done
+sign "$framework"
+sign --entitlements Resources/Undertone.entitlements "$app"
+codesign --verify --deep --strict "$app"
+
+if otool -L "$app/Contents/MacOS/Undertone" | tail -n +2 \
+    | grep -vE '^\s+(/System/Library/|/usr/lib/|@rpath/Sparkle\.framework/)'; then
+    echo "The app loads the libraries above from outside itself. Bundle them or link them statically." >&2
+    exit 1
+fi
+echo "mac/$app"

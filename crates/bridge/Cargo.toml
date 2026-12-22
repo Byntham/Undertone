@@ -1,0 +1,20 @@
+[package]
+name = "undertone-bridge"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+undertone-core.workspace = true
+undertone-providers.workspace = true
+undertone-storage.workspace = true
+uniffi.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

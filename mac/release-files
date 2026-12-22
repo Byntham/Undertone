@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+version="$(./version)"
+download="${1:?usage: UPDATE_KEY=... mac/release-files <download folder URL>}"
+archive="Undertone-$version.zip"
+
+ditto -c -k --sequesterRsrc --keepParent dist/Undertone.app "dist/$archive"
+sign() { .build/artifacts/sparkle/Sparkle/bin/sign_update --ed-key-file - "$1" <<< "$UPDATE_KEY"; }
+signature="$(sign "dist/$archive")"
+trusted="$(plutil -extract SUPublicEDKey raw dist/Undertone.app/Contents/Info.plist)"
+swift Tools/VerifyUpdate.swift "dist/$archive" "$(sed 's/.*edSignature="\([^"]*\)".*/\1/' <<< "$signature")" "$trusted"
+minimum="$(plutil -extract LSMinimumSystemVersion raw dist/Undertone.app/Contents/Info.plist)"
+cat > dist/appcast.xml << XML
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Undertone</title>
+    <item>
+      <title>$version</title>
+      <pubDate>$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
+      <sparkle:version>$version</sparkle:version>
+      <sparkle:shortVersionString>$version</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>$minimum</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/Byntham/Undertone/releases</sparkle:fullReleaseNotesLink>
+      <enclosure url="$download/$archive" type="application/octet-stream" $signature/>
+    </item>
+  </channel>
+</rss>
+XML
+sign dist/appcast.xml > /dev/null
+grep -q "sparkle-signatures" dist/appcast.xml || { echo "The update feed was not signed." >&2; exit 1; }
+echo "mac/dist/$archive"
+echo "mac/dist/appcast.xml"

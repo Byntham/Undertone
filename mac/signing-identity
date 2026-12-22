@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+name="Undertone"
+folder="$HOME/Library/Application Support/Undertone Signing"
+identity="$folder/identity.p12"
+password_file="$folder/identity-password"
+keychain="$folder/identity.keychain-db"
+umask 077
+mkdir -p "$folder"
+
+create_identity() {
+    local work
+    work="$(mktemp -d)"
+    cat > "$work/request.conf" << CONF
+[req]
+distinguished_name = name
+x509_extensions = usage
+prompt = no
+[name]
+CN = $name
+[usage]
+basicConstraints = critical, CA:false
+keyUsage = critical, digitalSignature
+extendedKeyUsage = critical, codeSigning
+CONF
+    /usr/bin/openssl rand -hex 24 > "$password_file"
+    /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 7300 -config "$work/request.conf" \
+        -keyout "$work/key.pem" -out "$work/certificate.pem" 2> /dev/null
+    /usr/bin/openssl pkcs12 -export -inkey "$work/key.pem" -in "$work/certificate.pem" \
+        -out "$identity" -passout "file:$password_file"
+    rm -rf "$work"
+}
+
+create_keychain() {
+    trap 'rm -f "$keychain"' EXIT
+    security create-keychain -p "$password" "$keychain"
+    security set-keychain-settings "$keychain"
+    security unlock-keychain -p "$password" "$keychain"
+    security import "$identity" -k "$keychain" -P "$password" -T /usr/bin/codesign > /dev/null
+    security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+    trap - EXIT
+}
+
+if [[ -n "${SIGNING_IDENTITY:-}" ]]; then
+    base64 --decode <<< "$SIGNING_IDENTITY" > "$identity"
+    echo "$SIGNING_PASSWORD" > "$password_file"
+elif [[ ! -f "$identity" ]]; then
+    create_identity
+fi
+
+password="$(cat "$password_file")"
+[[ -f "$keychain" ]] || create_keychain
+security unlock-keychain -p "$password" "$keychain"
+security find-certificate -c "$name" -Z "$keychain" | awk '/SHA-1/ { print $NF }'
+echo "$keychain"

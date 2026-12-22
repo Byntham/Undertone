@@ -1,0 +1,16 @@
+[package]
+name = "undertone-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "undertone"
+path = "src/main.rs"
+
+[dependencies]
+undertone-core.workspace = true
+undertone-providers.workspace = true
+
+[lints]
+workspace = true

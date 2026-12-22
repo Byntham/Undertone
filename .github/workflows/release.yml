@@ -1,73 +1,58 @@
-name: Verify and release Undertone
+name: Release
 
 on:
   push:
-    branches:
-      - "**"
-    tags:
-      - "v*.*.*"
-  pull_request:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, for example 2.0.1
+        required: true
+      rehearse:
+        description: Do everything except publish
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency: release
 
 jobs:
-  verify:
-    if: github.ref_type != 'tag'
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: electron
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: electron/package-lock.json
-      - run: npm ci
-      - run: npm run verify
-
   release:
-    if: github.ref_type == 'tag'
-    runs-on: windows-latest
-    permissions:
-      contents: write
-    defaults:
-      run:
-        working-directory: electron
+    runs-on: macos-26
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: electron/package-lock.json
-      - name: Check release version
-        id: version
-        shell: pwsh
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
+      - uses: actions/checkout@v5
+      - name: Refuse a version or commit that should not be released
         run: |
-          $version = node -p "require('./package.json').version"
-          if ($env:RELEASE_TAG -ne "v$version") {
-            throw "Tag $env:RELEASE_TAG does not match package version $version"
-          }
-          "version=$version" >> $env:GITHUB_OUTPUT
-      - run: npm ci
-      - run: npm run verify
-      - run: npm run package:built
-      - run: npm run smoke:package
-      - name: Upload tested release assets to a draft
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          fail_on_unmatched_files: true
-          files: |
-            electron/release/Undertone-Setup-${{ steps.version.outputs.version }}-x64.exe
-            electron/release/Undertone-Setup-${{ steps.version.outputs.version }}-x64.exe.blockmap
-            electron/release/latest.yml
-      - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: false
+          newest="$(gh release view --json tagName --jq .tagName 2> /dev/null || true)"
+          mac/check-version "$VERSION" "${newest:-v0.0.0}"
+          place="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)"
+          if [[ "$place" != identical && "$place" != behind ]]; then
+            echo "Only commits that are on main can be released."
+            exit 1
+          fi
+      - run: ./check
+      - name: Build, sign and open the app
+        env:
+          SIGNING_IDENTITY: ${{ secrets.SIGNING_IDENTITY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          : "${SIGNING_IDENTITY:?A release must use the shared certificate, or every Mac loses its permissions.}"
+          mac/package
+          mac/open-check
+          codesign -d -r- mac/dist/Undertone.app 2> /dev/null | grep -qF "$(cat mac/Resources/certificate)" \
+            || { echo "This is not the certificate that installed apps trust."; exit 1; }
+      - name: Sign the update
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+        run: mac/release-files "https://github.com/$GITHUB_REPOSITORY/releases/download/v$(mac/version)"
+      - name: Publish
+        if: ${{ !inputs.rehearse }}
+        run: |
+          version="$(mac/version)"
+          gh release create "v$version" mac/dist/*.zip mac/dist/appcast.xml \
+            --target "$GITHUB_SHA" --title "Undertone $version" --generate-notes

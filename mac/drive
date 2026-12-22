@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+app="/Applications/Undertone.app"
+log="$HOME/Library/Logs/Undertone/undertone.log"
+
+usage() {
+    cat << 'TEXT'
+usage: mac/drive install         build, sign, install and launch the current source
+       mac/drive doctor          is the running app this build, and is it allowed to work?
+       mac/drive audio [built-in] is sound on this Mac's own speakers and mic? (built-in: put it there)
+       mac/drive speak <text>    say the text through the speakers, for the microphone to hear
+       mac/drive log [lines]     recent events: screens shown, pastes, provider errors
+       mac/drive windows         Undertone's windows: number, x, y, width, height
+       mac/drive shot <file>     picture of the front Undertone window
+       mac/drive gallery <dir>   draw every screen in light and dark without the app
+TEXT
+}
+
+windows() {
+    swift - << 'SWIFT'
+import CoreGraphics
+let listed = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+for window in listed as? [[String: Any]] ?? [] where window["kCGWindowOwnerName"] as? String == "Undertone" {
+    let bounds = window["kCGWindowBounds"] as? [String: Double] ?? [:]
+    let frame = ["X", "Y", "Width", "Height"].map { String(Int(bounds[$0] ?? 0)) }
+    print(window["kCGWindowNumber"] ?? 0, frame.joined(separator: " "))
+}
+SWIFT
+}
+
+case "${1:-}" in
+    install)
+        ./package
+        pkill -x Undertone || true
+        while pgrep -x Undertone > /dev/null; do sleep 0.1; done
+        ditto dist/Undertone.app "$app"
+        open "$app"
+        ;;
+    doctor)
+        pgrep -x Undertone > /dev/null || { echo "Undertone is not running: mac/drive install"; exit 1; }
+        cmp -s dist/Undertone.app/Contents/MacOS/Undertone "$app/Contents/MacOS/Undertone" \
+            && echo "running the packaged build" || echo "STALE: run mac/drive install"
+        grep -E ' microphone (true|false)' "$log" | tail -1
+        swift Tools/AudioRoute.swift || true
+        grep -E ' (is not ready|failed)' "$log" | tail -3 || true
+        ;;
+    audio) swift Tools/AudioRoute.swift "${2:-}" ;;
+    speak)
+        swift Tools/AudioRoute.swift
+        say -a "MacBook Pro Speakers" "${2:?text}"
+        ;;
+    log) tail -n "${2:-40}" "$log" ;;
+    windows) windows ;;
+    shot) screencapture -x -o -l"$(windows | awk 'NR == 1 { print $1 }')" "${2:?file}" ;;
+    gallery) GALLERY="$(mkdir -p "${2:?dir}" && cd "$2" && pwd)" swift test --filter drawEveryScreen ;;
+    *) usage; exit 1 ;;
+esac

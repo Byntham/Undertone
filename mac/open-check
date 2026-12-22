@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+app="$(cd "${1:-dist/Undertone.app}" && pwd)"
+program="$app/Contents/MacOS/Undertone"
+running() { pgrep -f "$program" > /dev/null; }
+finish() {
+    pkill -f "$program" || true
+    rm -rf "$work"
+    defaults delete com.byntham.undertone.test > /dev/null 2>&1 || true
+}
+
+fail() {
+    echo "$version data: $1" >&2
+    cat "$work/$version/undertone.log" >&2 2> /dev/null || echo "The app wrote no log." >&2
+    exit 1
+}
+
+if running; then
+    echo "$app is already open. Quit it first." >&2
+    exit 1
+fi
+
+work="$(mktemp -d)"
+trap finish EXIT
+for saved in SavedData/*/; do
+    version="$(basename "$saved")"
+    folder="$work/$version"
+    cp -R "$saved" "$folder"
+    dictations="$(find "$folder/history" -name '*.json' | wc -l | tr -d ' ')"
+    words="$(plutil -extract vocabulary raw "$folder/settings.json")"
+    expected="ready with $dictations dictations and $words vocabulary entries"
+
+    open -n -g --env "UNDERTONE_FOLDER=$folder" "$app" || fail "macOS refused to open the app."
+    for _ in $(seq 60); do
+        grep -q " ready with " "$folder/undertone.log" 2> /dev/null && break
+        sleep 0.5
+    done
+    grep -q "$expected" "$folder/undertone.log" 2> /dev/null || fail "expected \"$expected\"."
+    grep -q " updates on" "$folder/undertone.log" || fail "the updater did not start, so no later version could reach it."
+    sleep 3
+    running || fail "the app closed by itself after opening."
+    pkill -f "$program"
+    while running; do sleep 0.2; done
+    echo "opened with data from $version: $expected"
+done
