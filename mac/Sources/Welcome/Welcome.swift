@@ -77,6 +77,11 @@ public struct Welcome: View {
             .frame(maxWidth: .infinity)
         }
         .task { await library.refreshProviders() }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+        ) { _ in
+            Task { await library.recheckUnavailableProviders() }
+        }
     }
 
     private var tryIt: some View {
@@ -122,7 +127,9 @@ public struct Welcome: View {
                     Link("Install…", destination: page)
                 }
             case .unavailable:
-                Button("Check Again") { Task { await library.refreshProviders() } }
+                Button("Check Again") {
+                    Task { await library.recheckUnavailableProviders() }
+                }
             }
         }
     }

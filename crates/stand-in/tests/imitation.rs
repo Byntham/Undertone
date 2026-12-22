@@ -1,3 +1,4 @@
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::time::Duration;
 use std::{fs, io};
@@ -8,7 +9,7 @@ use undertone_providers::{Antigravity, Cancel, Codex, Job, Provider, Setup, Tool
 fn transcribe(name: &str, script: &str) -> io::Result<Result<String, Failure>> {
     let folder = tempfile::tempdir()?;
     let inside = |path: &str| folder.path().join(path);
-    fs::copy(env!("CARGO_BIN_EXE_stand-in"), inside(name))?;
+    symlink(env!("CARGO_BIN_EXE_stand-in"), inside(name))?;
     fs::write(inside(name).with_extension("json"), script)?;
     fs::write(inside("recording.wav"), "audio")?;
     let tools = Tools::Inside(folder.path().to_owned());

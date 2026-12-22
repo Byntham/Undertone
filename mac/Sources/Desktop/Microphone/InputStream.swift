@@ -19,11 +19,12 @@ final class InputStream: SoundStream {
     ) throws {
         self.device = device
         self.onLoss = { _, _ in onLoss() }
+        let mixer = Mixer()
         var procedure: AudioDeviceIOProcID?
         let status = AudioDeviceCreateIOProcIDWithBlock(&procedure, device, queue) {
             _, input, _, _, _ in
             guard let rate = Self.sampleRate(of: device) else { return }
-            receive(Self.mono(input), rate)
+            receive(mixer.mono(input), rate)
         }
         guard status == noErr, let procedure else { throw MicrophoneError.unavailable }
         self.procedure = procedure
@@ -52,20 +53,5 @@ final class InputStream: SoundStream {
         var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
         let status = AudioObjectGetPropertyData(device, &address, 0, nil, &size, &format)
         return status == noErr && format.mSampleRate > 0 ? format.mSampleRate : nil
-    }
-
-    private static func mono(_ input: UnsafePointer<AudioBufferList>) -> [Float] {
-        let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
-        guard let first = buffers.first, let data = first.mData, first.mNumberChannels > 0 else {
-            return []
-        }
-        let channels = Int(first.mNumberChannels)
-        let count = Int(first.mDataByteSize) / MemoryLayout<Float>.size
-        let samples = UnsafeBufferPointer(
-            start: data.assumingMemoryBound(to: Float.self), count: count)
-        guard channels > 1 else { return Array(samples) }
-        return stride(from: 0, to: count - channels + 1, by: channels).map { frame in
-            samples[frame..<(frame + channels)].reduce(0, +) / Float(channels)
-        }
     }
 }
