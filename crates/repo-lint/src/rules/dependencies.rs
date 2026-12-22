@@ -4,6 +4,7 @@ const INTERNAL: &[(&str, &[&str])] = &[
     ("repo-lint", &[]),
     ("undertone-bindgen", &[]),
     ("undertone-core", &[]),
+    ("undertone-stand-in", &[]),
     ("undertone-providers", &["undertone-core"]),
     ("undertone-storage", &["undertone-core"]),
     (

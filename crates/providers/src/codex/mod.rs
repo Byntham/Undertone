@@ -12,7 +12,7 @@ use undertone_core::model::{Model, ProviderKind};
 
 use self::protocol::{ModelList, Progress, ThreadStarted};
 use crate::rpc::{Connection, Dialect, Exchange, Signal};
-use crate::{Cancel, Job, Provider, Setup, executable};
+use crate::{Cancel, Job, Provider, Setup, Tools, executable};
 
 const SETUP_PATIENCE: Duration = Duration::from_secs(8);
 
@@ -26,13 +26,15 @@ struct Thread {
 #[derive(Debug)]
 pub struct Codex {
     workspace: PathBuf,
+    tools: Tools,
     connection: Mutex<Option<Arc<Connection>>>,
     ready: Mutex<Option<Thread>>,
 }
 
 impl Codex {
-    pub fn new(workspace: PathBuf) -> Self {
+    pub fn new(workspace: PathBuf, tools: Tools) -> Self {
         Self {
+            tools,
             workspace,
             connection: Mutex::default(),
             ready: Mutex::default(),
@@ -47,7 +49,7 @@ impl Codex {
         if let Some(connection) = current.as_ref().filter(|connection| connection.is_open()) {
             return Ok(Arc::clone(connection));
         }
-        let program = executable::find("codex").ok_or(Failure::ProviderMissing)?;
+        let program = self.tools.find("codex").ok_or(Failure::ProviderMissing)?;
         fs::create_dir_all(&self.workspace).map_err(|_| Failure::Unreachable)?;
         let connection = Connection::open(
             Dialect::CodexAppServer,

@@ -2,16 +2,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::{env, fs, io};
 
-use crate::executable;
+use crate::{Tools, executable};
 
 #[derive(Clone, Debug)]
 pub(super) struct Ledger {
     folder: PathBuf,
+    tools: Tools,
 }
 
 impl Ledger {
-    pub(super) fn new(folder: PathBuf) -> Self {
-        Self { folder }
+    pub(super) fn new(folder: PathBuf, tools: Tools) -> Self {
+        Self { folder, tools }
     }
 
     pub(super) fn record(&self, session: &str) -> io::Result<()> {
@@ -23,7 +24,7 @@ impl Ledger {
     }
 
     pub(super) fn erase(&self, sessions: &[String]) {
-        let (Some(program), Some(home)) = (executable::find("agy"), env::home_dir()) else {
+        let (Some(program), Some(home)) = (self.tools.find("agy"), env::home_dir()) else {
             return;
         };
         if sessions.is_empty() {

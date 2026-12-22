@@ -22,14 +22,19 @@ public struct Recording: Sendable {
 actor Microphone {
     private struct Session {
         let take: UInt64
-        let stream: InputStream
+        let stream: any SoundStream
         let file: RecordingFile
         let device: String
         let started: ContinuousClock.Instant
     }
 
     nonisolated let levels = SoundLevels()
+    private let source: SoundSource
     private var session: Session?
+
+    init(source: SoundSource) {
+        self.source = source
+    }
 
     func start(
         take: UInt64, path: String, deviceID: String?,
@@ -37,17 +42,29 @@ actor Microphone {
     ) throws {
         discard()
         let started = ContinuousClock.now
-        let chosen = deviceID.flatMap { id in InputDevice.all().first { $0.id == id } }
-        guard let device = chosen ?? InputDevice.systemDefault() else {
-            throw MicrophoneError.unavailable
-        }
+        let make = try stream(from: deviceID, onLoss: onLoss)
         let file = try RecordingFile(path: path, levels: levels, onFirstSound: onFirstSound)
-        let stream = try InputStream(
-            device: device.deviceID,
-            receive: { samples, rate in file.append(samples, rate: rate) },
-            onLoss: onLoss)
+        let stream = try make.open { samples, rate in file.append(samples, rate: rate) }
         session = Session(
-            take: take, stream: stream, file: file, device: device.name, started: started)
+            take: take, stream: stream, file: file, device: make.name, started: started)
+    }
+
+    private func stream(
+        from deviceID: String?, onLoss: @escaping @Sendable () -> Void
+    ) throws -> (name: String, open: (@escaping InputStream.Receive) throws -> any SoundStream) {
+        switch source {
+        case .file(let url):
+            return ("recording", { FileStream(url, receive: $0) })
+        case .device:
+            let chosen = deviceID.flatMap { id in InputDevice.all().first { $0.id == id } }
+            guard let device = chosen ?? InputDevice.systemDefault() else {
+                throw MicrophoneError.unavailable
+            }
+            return (
+                device.name,
+                { try InputStream(device: device.deviceID, receive: $0, onLoss: onLoss) }
+            )
+        }
     }
 
     func hasSignal(for take: UInt64) -> Bool {

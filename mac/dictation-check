@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+folder="$PWD/dist/test"
+copy() { ./test-copy "$@"; }
+trap 'copy stop' EXIT
+
+expect() {
+    local what="$1" wanted="$2" actual=""
+    shift 2
+    for _ in $(seq "${PATIENCE:-150}"); do
+        actual="$("$@" 2> /dev/null || true)"
+        [[ "$actual" == "$wanted" ]] && { echo "ok: $what"; return; }
+        sleep 0.1
+    done
+    printf 'FAILED: %s\nwanted: %s\nactual: %s\n--- log\n' "$what" "$wanted" "$actual" >&2
+    copy log >&2
+    exit 1
+}
+
+times_asked() { grep -c asked "$folder/tools/$1.asked"; }
+logged() { copy log | grep -c -- "$1"; }
+
+copy build
+copy start
+copy say "Please move the red chair upstairs."
+
+copy answer agy '{ "text": "First." }'
+copy keys hold 2500 release
+expect "hold, speak, release" "First." copy page
+
+copy answer agy '{ "text": "Second." }'
+copy keys toggle 2500 toggle
+expect "the shortcut that starts and stops" "First. Second." copy page
+
+copy answer agy '{ "text": "Never pasted." }'
+copy keys hold 1500 esc 100 release
+expect "esc while holding" 1 logged "key esc"
+expect "nothing left of a cancelled recording" 2 bash -c "ls '$folder'/history/*.wav | wc -l | tr -d ' '"
+
+copy answer agy '{ "behaviour": "quota-reached" }'
+copy answer codex '{ "text": "Third." }'
+copy keys hold 2500 release
+expect "the backup when the main model has no quota" "First. Second. Third." copy page
+
+copy answer agy '{ "behaviour": "quit" }'
+copy answer codex '{ "text": "Fourth." }'
+copy keys hold 2500 release
+expect "the backup when the main model crashes" "First. Second. Third. Fourth." copy page
+
+copy answer agy '{ "text": "Fifth.", "after_milliseconds": 3500 }'
+asked="$(times_asked agy)"
+copy keys hold 1500 release
+expect "the slow model is asked" "$((asked + 1))" times_asked agy
+copy answer agy '{ "text": "Sixth." }'
+copy keys hold 1500 release
+expect "overlapping dictations land in the order they were spoken" \
+    "First. Second. Third. Fourth. Fifth. Sixth." copy page
+
+rm "$folder/page.txt"
+copy answer agy '{ "text": "Kept." }'
+copy keys hold 1500 release
+expect "nowhere to paste" 1 logged "copied, nowhere to paste"
+touch "$folder/page.txt"
+
+rm "$folder/microphone.wav"
+copy keys hold 1500 release
+expect "silence" 1 logged "screen nothingHeard"
+
+copy say "Please move the red chair upstairs, next to the big blue bowl by the window."
+copy keys hold
+expect "recording before a crash" 9 logged "screen holding"
+sleep 2
+pkill -9 -f "Undertone Test.app/Contents/MacOS/Undertone"
+copy open
+expect "a recording interrupted by a crash is kept" "Unfinished" \
+    bash -c "cat \"\$(ls -t '$folder'/history/*.json | head -1)\" | sed -n 's/.*\"outcome\": *\"\\([A-Za-z]*\\)\".*/\\1/p'"
+echo "Every dictation check passed."

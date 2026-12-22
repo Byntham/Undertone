@@ -1,24 +1,12 @@
 import AppKit
 import ApplicationServices
 
-struct FocusedField {
-    struct Contents: Equatable {
-        let length: Int
-        let caret: CFIndex
-        let selected: CFIndex
-    }
-
+enum FocusedField {
     private static let textRoles: Set<String> = [
         kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSearchField",
     ]
 
-    enum Target {
-        case text(AXUIElement, spaceBefore: Bool, spaceAfter: Bool)
-        case unknown
-        case nowhere
-    }
-
-    static func target(in app: NSRunningApplication) -> Target {
+    static func place(in app: NSRunningApplication) -> Focus.Place {
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.3)
         guard let focused = copy(kAXFocusedUIElementAttribute, of: element) else {
@@ -34,26 +22,21 @@ struct FocusedField {
         if textRoles.contains(role) || acceptsSelection.boolValue {
             let isSecure =
                 copy(kAXSubroleAttribute, of: field) as? String == kAXSecureTextFieldSubrole
-            guard !isSecure, let caret = selection(in: field) else {
-                return .text(field, spaceBefore: false, spaceAfter: false)
-            }
-            let before = character(at: caret.location - 1, in: field)
-            let after = character(at: caret.location + caret.length, in: field)
+            let caret = isSecure ? nil : selection(in: field)
             return .text(
-                field,
-                spaceBefore: before.map { !$0.isWhitespace && !"([{\"'“‘/@#".contains($0) }
-                    ?? false,
-                spaceAfter: after.map { $0.isLetter || $0.isNumber } ?? false)
+                before: caret.flatMap { character(at: $0.location - 1, in: field) },
+                after: caret.flatMap { character(at: $0.location + $0.length, in: field) },
+                contents: { contents(of: field) })
         }
         return app.bundleIdentifier == "com.apple.finder" ? .nowhere : .unknown
     }
 
-    static func contents(of field: AXUIElement) -> Contents? {
+    private static func contents(of field: AXUIElement) -> FieldContents? {
         AXUIElementSetMessagingTimeout(field, 0.3)
         guard let length = copy(kAXNumberOfCharactersAttribute, of: field) as? Int,
             let caret = selection(in: field)
         else { return nil }
-        return Contents(length: length, caret: caret.location, selected: caret.length)
+        return FieldContents(length: length, caret: caret.location, selected: caret.length)
     }
 
     private static func selection(in field: AXUIElement) -> CFRange? {

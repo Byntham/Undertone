@@ -8,8 +8,6 @@ public final class Paster {
         case copied
     }
 
-    nonisolated static let eventMark: Int64 = 0x55_4E_44_52
-    private static let vOnQwerty: Int64 = 9
     private static let timeToRead = Duration.milliseconds(600)
     private static let timeToReadUnseen = Duration.milliseconds(1_200)
     private static let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
@@ -17,12 +15,15 @@ public final class Paster {
     public var onUndelivered: () -> Void = {}
     public var onIdle: () -> Void = {}
     public var isBusy: Bool { isDelivering || !waiting.isEmpty }
-    private let pasteboard = NSPasteboard.general
+    private let destination: any Destination
+    private var pasteboard: NSPasteboard { destination.pasteboard }
     private let reading = Delay()
     private var waiting: [(text: String, report: (Outcome) -> Void)] = []
     private var isDelivering = false
 
-    public init() {}
+    public init(into destination: any Destination) {
+        self.destination = destination
+    }
 
     public func paste(_ text: String, then report: @escaping (Outcome) -> Void) {
         waiting.append((text, report))
@@ -37,29 +38,35 @@ public final class Paster {
     private func pasteNext() {
         guard !isDelivering, !waiting.isEmpty else { return }
         let (text, report) = waiting.removeFirst()
-        guard let app = NSWorkspace.shared.frontmostApplication else {
+        guard let focus = destination.focus() else {
             copy(text)
             report(.copied)
             return pasteNext()
         }
-        switch FocusedField.target(in: app) {
+        switch focus.place {
         case .nowhere:
             copy(text)
             report(.copied)
             return pasteNext()
-        case .text(let field, let spaceBefore, let spaceAfter):
-            let spaced = (spaceBefore ? " " : "") + text + (spaceAfter ? " " : "")
-            if let before = FocusedField.contents(of: field) {
-                insert(spaced) {
-                    FocusedField.contents(of: field).map { $0 != before } ?? false
-                }
+        case .text(let previous, let next, let contents):
+            let spaced = Self.spaced(text, after: previous, before: next)
+            if let before = contents() {
+                insert(spaced) { contents().map { $0 != before } ?? false }
             } else {
                 insert(spaced, waiting: Self.timeToReadUnseen) { true }
             }
         case .unknown:
             insert(text, waiting: Self.timeToReadUnseen) { true }
         }
-        report(.pasted(app: app.localizedName ?? ""))
+        report(.pasted(app: focus.app))
+    }
+
+    static func spaced(_ text: String, after previous: Character?, before next: Character?)
+        -> String
+    {
+        let needsSpace = previous.map { !$0.isWhitespace && !"([{\"'“‘/@#".contains($0) } ?? false
+        let runsOn = next.map { $0.isLetter || $0.isNumber } ?? false
+        return (needsSpace ? " " : "") + text + (runsOn ? " " : "")
     }
 
     private func insert(
@@ -74,7 +81,7 @@ public final class Paster {
         item.setData(Data(), forType: Self.transient)
         pasteboard.writeObjects([item])
         let ownership = pasteboard.changeCount
-        pressCommandV()
+        destination.pressPaste()
         reading.run(after: patience) { [weak self] in
             guard let self else { return }
             let arrived = wasDelivered()
@@ -108,16 +115,5 @@ public final class Paster {
                 for (type, data) in types { item.setData(data, forType: type) }
                 return item
             })
-    }
-
-    private func pressCommandV() {
-        let source = CGEventSource(stateID: .privateState)
-        let vKey = CGKeyCode(KeyboardLayout.keyCode(for: "v") ?? Self.vOnQwerty)
-        for isDown in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: isDown)
-            event?.flags = .maskCommand
-            event?.setIntegerValueField(.eventSourceUserData, value: Self.eventMark)
-            event?.post(tap: .cgSessionEventTap)
-        }
     }
 }

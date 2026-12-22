@@ -11,6 +11,7 @@ crates/providers  talks to agy and codex
 crates/storage    settings and history files
 crates/bridge     the only API Swift sees; carries out core's effects
 crates/cli        compare models on recordings: cargo run -p undertone-cli
+crates/stand-in   plays agy and codex for the test copy
 crates/repo-lint  the rules below
 mac/Sources       one folder per feature, wired together only in App
   Desktop         hotkeys, microphone, paste, sounds, permissions, log
@@ -33,7 +34,9 @@ New behaviour in the dictation flow starts as an event or effect in
   `gh workflow run release.yml -f version=2.0.1`, or push that tag on a main commit. Add
   `-f rehearse=true` to try everything except publishing. It refuses an older version, and a
   different certificate or update key, because Macs would lose their permissions or later updates.
-- Prove a change in the real app with the `verify-undertone` skill.
+- Try a change in the test copy, `mac/test-copy`. It has its own data, page and clipboard, and stand-ins
+  for the microphone and models. `mac/dictation-check` runs whole dictations in it, also in CI.
+- Finish with a short check in the real app: the `verify-undertone` skill.
 
 ## Rules
 

@@ -8,7 +8,7 @@ running() { pgrep -f "$program" > /dev/null; }
 finish() {
     pkill -f "$program" || true
     rm -rf "$work"
-    defaults delete com.byntham.undertone.test > /dev/null 2>&1 || true
+    defaults delete com.byntham.undertone.opened > /dev/null 2>&1 || true
 }
 
 fail() {

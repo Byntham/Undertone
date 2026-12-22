@@ -34,7 +34,8 @@ private struct Gallery {
         self.output = output
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let engine = try Engine(
-            folder: folder.path(percentEncoded: false), shell: SilentShell())
+            folder: folder.path(percentEncoded: false), tools: folder.path(percentEncoded: false),
+            shell: SilentShell())
         for (take, text) in Self.samples.enumerated() {
             engine.recorderFinished(
                 recorded: Recorded(

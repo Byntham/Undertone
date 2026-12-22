@@ -16,24 +16,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let updates = Updates()
     private let recheck = Delay()
     private var coordinator: Coordinator?
+    private var testKeys: TestKeys?
     private var window: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
             let place = try Place.current()
             Log.open(in: place.logs)
-            updates.start()
+            let isTestCopy = place.surroundings.isTestCopy
+            if !isTestCopy { updates.start() }
             let shell = EngineShell { [weak self] in self?.coordinator }
-            let engine = try Engine(folder: place.data.path(percentEncoded: false), shell: shell)
+            let engine = try Engine(
+                folder: place.data.path(percentEncoded: false), tools: place.surroundings.tools,
+                shell: shell)
             let coordinator = Coordinator(
-                engine: engine, preferences: Preferences(defaults: place.defaults), updates: updates
+                engine: engine, preferences: Preferences(defaults: place.defaults),
+                updates: updates, surroundings: place.surroundings
             ) {
                 [weak self] in self?.perform($0)
             }
             self.coordinator = coordinator
-            coordinator.hotkeys.start()
-            watchAccess()
-            refreshAccess()
+            if isTestCopy {
+                testKeys = TestKeys { coordinator.hotkeys.press($0) }
+            } else {
+                watchAccess()
+                refreshAccess()
+            }
             Task { await coordinator.library.refreshProviders() }
             let library = coordinator.library
             Log.note(
@@ -41,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 ready with \(library.dictations.count) dictations \
                 and \(library.settings.vocabulary.count) vocabulary entries
                 """)
+            if isTestCopy { return }
             if !coordinator.preferences.choices.finishedWelcome || !access.accessibility {
                 coordinator.preferences.choices.finishedWelcome = false
                 openWindow()
@@ -74,7 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) { refreshAccess() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if testKeys == nil { refreshAccess() }
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         coordinator?.library.finishDeleting()
