@@ -52,7 +52,8 @@ let package = Package(
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])
             ]
         ),
-        .testTarget(name: "DesktopTests", dependencies: ["Desktop"], swiftSettings: strict),
+        .testTarget(
+            name: "DesktopTests", dependencies: ["Clock", "Desktop"], swiftSettings: strict),
         .testTarget(
             name: "LibraryTests", dependencies: ["Bridge", "Library"], swiftSettings: strict),
         .testTarget(name: "PreferencesTests", dependencies: ["Preferences"], swiftSettings: strict),
