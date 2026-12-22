@@ -6,6 +6,7 @@ import MenuBar
 import Preferences
 import RecordingWindow
 import Toast
+import Updates
 
 @MainActor
 final class Coordinator: EffectHandler {
@@ -13,6 +14,7 @@ final class Coordinator: EffectHandler {
     let library: Library
     let preferences: Preferences
     let hotkeys: HotkeyListener
+    let updates = Updates()
     let sounds = Sounds()
     let paster = Paster()
     private let recorder = Recorder()
@@ -32,7 +34,12 @@ final class Coordinator: EffectHandler {
         recordingWindow = RecordingWindow(levels: recorder.levels, preferences: preferences) {
             engine.send(input: $0)
         }
-        menuBar = MenuBar(preferences: preferences, perform: perform)
+        menuBar = MenuBar(
+            preferences: preferences,
+            updateTitle: { [updates] in
+                updates.available.map { "Update to Undertone \($0)…" } ?? "Check for Updates…"
+            },
+            perform: perform)
         hotkeys.onAction = { engine.send(input: $0.input) }
         recorder.onEvent = { [weak self] in self?.receive($0) }
         paster.onUndelivered = { [toast] in toast.showCopied() }

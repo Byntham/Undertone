@@ -15,6 +15,7 @@ crates/repo-lint  the rules below
 mac/Sources       one folder per feature, wired together only in App
   Desktop         hotkeys, microphone, paste, sounds, permissions, log
   Clock           the only place that waits
+  Updates         Sparkle, the in-app updater
   Design          shared views; Library: engine state for views; Preferences: Mac-only settings
 ```
 
@@ -26,6 +27,9 @@ New behaviour in the dictation flow starts as an event or effect in
 - `./check` runs every check. On a Mac it includes Swift. `UPDATE_EXPECT=1 cargo test` rewrites
   printed expectations; read the diff.
 - `mac/package` builds and signs `mac/dist/Undertone.app`.
+- To release, raise `version` in `Cargo.toml` and merge. `release.yml` builds, signs and publishes
+  it, and installed apps offer the update. Never replace the signing certificate or the update key:
+  Macs would lose their permissions, or refuse every later update.
 - Prove a change in the real app with the `verify-undertone` skill.
 
 ## Rules

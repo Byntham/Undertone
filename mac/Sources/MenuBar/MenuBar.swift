@@ -9,7 +9,7 @@ import Desktop
 @MainActor
 public final class MenuBar: NSObject, NSMenuDelegate {
     public enum Command {
-        case open, dictate, settings, quit
+        case open, dictate, settings, checkForUpdates, quit
     }
 
     private enum Light {
@@ -28,10 +28,15 @@ public final class MenuBar: NSObject, NSMenuDelegate {
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let preferences: Preferences
+    private let updateTitle: () -> String
     private let perform: (Command) -> Void
     private let fading = Delay()
 
-    public init(preferences: Preferences, perform: @escaping (Command) -> Void) {
+    public init(
+        preferences: Preferences, updateTitle: @escaping () -> String,
+        perform: @escaping (Command) -> Void
+    ) {
+        self.updateTitle = updateTitle
         self.preferences = preferences
         self.perform = perform
         super.init()
@@ -92,6 +97,7 @@ public final class MenuBar: NSObject, NSMenuDelegate {
             .separator(),
             microphones(),
             entry("Settings…", #selector(settings), key: ","),
+            entry(updateTitle(), #selector(checkForUpdates)),
             .separator(),
             entry("Quit Undertone", #selector(quit), key: "q"),
         ]
@@ -131,6 +137,7 @@ public final class MenuBar: NSObject, NSMenuDelegate {
     @objc private func open() { perform(.open) }
     @objc private func dictate() { perform(.dictate) }
     @objc private func settings() { perform(.settings) }
+    @objc private func checkForUpdates() { perform(.checkForUpdates) }
     @objc private func quit() { perform(.quit) }
     @objc private func chooseMicrophone(_ sender: NSMenuItem) {
         preferences.choices.microphoneID = sender.representedObject as? String

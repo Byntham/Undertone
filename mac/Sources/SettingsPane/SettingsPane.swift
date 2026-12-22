@@ -9,13 +9,18 @@ import SwiftUI
 public struct SettingsPane: View {
     private let library: Library
     @Bindable private var preferences: Preferences
+    private let updates: UpdateControls
     private let playSample: () -> Void
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginProblem: String?
 
-    public init(library: Library, preferences: Preferences, playSample: @escaping () -> Void) {
+    public init(
+        library: Library, preferences: Preferences, updates: UpdateControls,
+        playSample: @escaping () -> Void
+    ) {
         self.library = library
         self.preferences = preferences
+        self.updates = updates
         self.playSample = playSample
     }
 
@@ -126,6 +131,13 @@ public struct SettingsPane: View {
             Row("Recording window", detail: "Drag it anywhere while recording. It stays there.") {
                 Button("Reset Position") { preferences.choices.windowSpots = [:] }
                     .disabled(preferences.choices.windowSpots.isEmpty)
+            }
+            Row("Updates", detail: "This is version \(updates.version).") {
+                Button("Check Now", action: updates.check)
+            }
+            Row("Install updates automatically", detail: "When Undertone quits.") {
+                Toggle("Install updates automatically", isOn: updates.installsAutomatically)
+                    .toggleStyle(.switch).labelsHidden()
             }
             Row("Open at login", detail: loginProblem) {
                 Toggle("Open at login", isOn: $opensAtLogin).toggleStyle(.switch).labelsHidden()

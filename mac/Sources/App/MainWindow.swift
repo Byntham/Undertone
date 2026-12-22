@@ -3,6 +3,7 @@ import Design
 import Home
 import SettingsPane
 import SwiftUI
+import Updates
 import VocabularyPane
 import Welcome
 
@@ -81,6 +82,10 @@ struct MainView: View {
                 .accessibilityAddTraits(navigation.section == section ? .isSelected : [])
             }
             Spacer()
+            if let version = coordinator.updates.available {
+                Button("Update to \(version)", action: coordinator.updates.check)
+                    .buttonStyle(.borderedProminent)
+            }
             if !access.accessibility || !access.microphone {
                 Button("Fix Permissions…") {
                     coordinator.preferences.choices.finishedWelcome = false
@@ -103,7 +108,15 @@ struct MainView: View {
                 copy: coordinator.paster.copy)
         case .vocabulary: VocabularyPane(library: coordinator.library)
         case .settings:
-            SettingsPane(library: coordinator.library, preferences: coordinator.preferences) {
+            SettingsPane(
+                library: coordinator.library, preferences: coordinator.preferences,
+                updates: UpdateControls(
+                    version: Updates.currentVersion,
+                    installsAutomatically: Binding(
+                        get: { coordinator.updates.installsAutomatically },
+                        set: { coordinator.updates.installsAutomatically = $0 }),
+                    check: coordinator.updates.check)
+            ) {
                 coordinator.sounds.play(.finish)
             }
         }

@@ -128,7 +128,11 @@ func drawEveryScreen() throws {
     try gallery.draw("vocabulary", size: page, VocabularyPane(library: gallery.library))
     try gallery.draw(
         "settings", size: CGSize(width: 676, height: 1_050),
-        SettingsPane(library: gallery.library, preferences: gallery.preferences) {})
+        SettingsPane(
+            library: gallery.library, preferences: gallery.preferences,
+            updates: UpdateControls(
+                version: "2.0.0", installsAutomatically: .constant(false), check: {})
+        ) {})
     try gallery.draw(
         "welcome", size: CGSize(width: 860, height: 660),
         Welcome(

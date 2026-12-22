@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-name="Undertone Local"
+name="Undertone"
 folder="$HOME/Library/Application Support/Undertone Signing"
-keychain="$folder/signing.keychain-db"
-password_file="$folder/password"
+identity="$folder/identity.p12"
+password_file="$folder/identity-password"
+keychain="$folder/identity.keychain-db"
+umask 077
+mkdir -p "$folder"
 
-if [[ ! -f "$keychain" ]]; then
-    umask 077
-    mkdir -p "$folder"
+create_identity() {
+    local work
     work="$(mktemp -d)"
-    trap 'rm -rf "$work" "$keychain"' EXIT
-    /usr/bin/openssl rand -hex 24 > "$password_file"
-    password="$(cat "$password_file")"
-    cat > "$work/request.conf" <<CONF
+    cat > "$work/request.conf" << CONF
 [req]
 distinguished_name = name
 x509_extensions = usage
@@ -25,19 +24,33 @@ basicConstraints = critical, CA:false
 keyUsage = critical, digitalSignature
 extendedKeyUsage = critical, codeSigning
 CONF
-    /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$work/request.conf" \
+    /usr/bin/openssl rand -hex 24 > "$password_file"
+    /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 7300 -config "$work/request.conf" \
         -keyout "$work/key.pem" -out "$work/certificate.pem" 2> /dev/null
     /usr/bin/openssl pkcs12 -export -inkey "$work/key.pem" -in "$work/certificate.pem" \
-        -out "$work/identity.p12" -passout "pass:$password"
+        -out "$identity" -passout "file:$password_file"
+    rm -rf "$work"
+}
+
+create_keychain() {
+    trap 'rm -f "$keychain"' EXIT
     security create-keychain -p "$password" "$keychain"
     security set-keychain-settings "$keychain"
     security unlock-keychain -p "$password" "$keychain"
-    security import "$work/identity.p12" -k "$keychain" -P "$password" -T /usr/bin/codesign > /dev/null
+    security import "$identity" -k "$keychain" -P "$password" -T /usr/bin/codesign > /dev/null
     security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
     trap - EXIT
-    rm -rf "$work"
+}
+
+if [[ -n "${SIGNING_IDENTITY:-}" ]]; then
+    base64 --decode <<< "$SIGNING_IDENTITY" > "$identity"
+    echo "$SIGNING_PASSWORD" > "$password_file"
+elif [[ ! -f "$identity" ]]; then
+    create_identity
 fi
 
-security unlock-keychain -p "$(cat "$password_file")" "$keychain"
+password="$(cat "$password_file")"
+[[ -f "$keychain" ]] || create_keychain
+security unlock-keychain -p "$password" "$keychain"
 security find-certificate -c "$name" -Z "$keychain" | awk '/SHA-1/ { print $NF }'
 echo "$keychain"

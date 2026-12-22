@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Look for a version that has no release yet
+        id: version
+        run: |
+          tag="v$(mac/version)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag is already released"
+          else
+            echo "is-new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.is-new
+        run: ./check
+      - if: steps.version.outputs.is-new
+        env:
+          SIGNING_IDENTITY: ${{ secrets.SIGNING_IDENTITY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          : "${SIGNING_IDENTITY:?A release must use the shared certificate, or every Mac loses its permissions.}"
+          mac/package
+      - if: steps.version.outputs.is-new
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          mac/release-files "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          gh release create "$TAG" mac/dist/*.zip mac/dist/appcast.xml \
+            --target "$GITHUB_SHA" --title "Undertone ${TAG#v}" --generate-notes

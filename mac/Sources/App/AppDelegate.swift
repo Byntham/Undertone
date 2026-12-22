@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             self.coordinator = coordinator
             coordinator.hotkeys.start()
+            coordinator.updates.start()
             watchAccess()
             refreshAccess()
             Task { await coordinator.library.refreshProviders() }
@@ -89,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             navigation.section = .settings
             openWindow()
         case .dictate: coordinator?.engine.send(input: .togglePressed)
+        case .checkForUpdates: coordinator?.updates.check()
         case .quit: NSApp.terminate(nil)
         }
     }

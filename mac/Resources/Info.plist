@@ -20,6 +20,12 @@
     <string>26.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>SUFeedURL</key>
+    <string>https://github.com/Byntham/Undertone/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>DkZn4qkEA6fzjQcfW9IJl0X9tv9M/04bpeXel6kiLcM=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
     <key>NSMicrophoneUsageDescription</key>
     <string>Undertone records your voice while you dictate so it can turn it into text.</string>
 </dict>
