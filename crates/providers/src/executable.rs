@@ -27,11 +27,23 @@ fn node_versions(home: &Path) -> Vec<PathBuf> {
     versions
 }
 
-pub(crate) fn find(name: &str) -> Option<PathBuf> {
-    folders()
-        .into_iter()
-        .map(|folder| folder.join(name))
-        .find(|candidate| candidate.is_file())
+#[derive(Clone, Debug)]
+pub enum Tools {
+    Installed,
+    Inside(PathBuf),
+}
+
+impl Tools {
+    pub(crate) fn find(&self, name: &str) -> Option<PathBuf> {
+        let folders = match self {
+            Self::Installed => folders(),
+            Self::Inside(folder) => vec![folder.clone()],
+        };
+        folders
+            .into_iter()
+            .map(|folder| folder.join(name))
+            .find(|candidate| candidate.is_file())
+    }
 }
 
 pub(crate) fn search_path() -> OsString {

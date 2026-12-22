@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+app="$PWD/dist/Undertone Test.app"
+program="$app/Contents/MacOS/Undertone"
+folder="${UNDERTONE_TEST_FOLDER:-$PWD/dist/test}"
+
+usage() {
+    cat << 'TEXT'
+A separate Undertone that cannot reach your app, history, clipboard, microphone, speakers or quota.
+
+usage: mac/test-copy build               make it from mac/dist/Undertone.app (run mac/package first)
+       mac/test-copy start [--real-models]  open it with an empty history and an empty page
+       mac/test-copy open                open it again with the data it has
+       mac/test-copy say <text>          what its microphone hears from the next recording on
+       mac/test-copy answer <agy|codex> <json>
+                                         what a model does: {"text": "Hi.", "after_milliseconds": 300}
+                                         or {"behaviour": "quota-reached"}, "stall" or "quit"
+       mac/test-copy keys <step>...      hold, release, toggle, esc, return, c, or milliseconds to wait
+       mac/test-copy page                the text it has pasted; delete page.txt for nowhere to paste
+       mac/test-copy log                 what it did
+       mac/test-copy stop
+
+--real-models uses your own agy and codex, and your quota. Data is in mac/dist/test.
+TEXT
+}
+
+running() { pgrep -f "$program" > /dev/null; }
+
+stop() {
+    pkill -f "$program" || true
+    while running; do sleep 0.1; done
+}
+
+launch() {
+    local lines
+    lines="$(grep -c ' ready with ' "$folder/undertone.log" 2> /dev/null || true)"
+    open -n -g --env "UNDERTONE_FOLDER=$folder" "$app"
+    for _ in $(seq 100); do
+        [[ "$(grep -c ' ready with ' "$folder/undertone.log" 2> /dev/null || true)" -gt "${lines:-0}" ]] && return
+        sleep 0.1
+    done
+    echo "The test copy did not get ready. Its log is $folder/undertone.log" >&2
+    exit 1
+}
+
+case "${1:-}" in
+    build)
+        stop
+        cargo build --quiet --release --locked --package undertone-stand-in
+        rm -rf "$app"
+        ditto dist/Undertone.app "$app"
+        plist="$app/Contents/Info.plist"
+        plutil -replace CFBundleIdentifier -string com.byntham.undertone.test "$plist"
+        plutil -replace CFBundleName -string "Undertone Test" "$plist"
+        plutil -remove SUFeedURL "$plist"
+        codesign --force --sign - "$app" 2> /dev/null
+        echo "mac/dist/Undertone Test.app"
+        ;;
+    start)
+        stop
+        rm -rf "$folder"
+        mkdir -p "$folder"
+        touch "$folder/page.txt"
+        if [[ "${2:-}" != --real-models ]]; then
+            mkdir "$folder/tools"
+            for name in agy codex; do cp ../target/release/stand-in "$folder/tools/$name"; done
+        fi
+        launch
+        ;;
+    open) launch ;;
+    say) say -o "$folder/microphone.wav" --data-format=LEI16@16000 "${2:?text}" ;;
+    answer) echo "${3:?json}" > "$folder/tools/${2:?agy or codex}.json" ;;
+    keys) swift Tools/PressKeys.swift "${@:2}" ;;
+    page) cat "$folder/page.txt" ;;
+    log) cat "$folder/undertone.log" ;;
+    stop) stop ;;
+    *) usage; exit 1 ;;
+esac

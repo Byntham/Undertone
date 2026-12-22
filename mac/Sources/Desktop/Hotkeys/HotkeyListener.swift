@@ -70,16 +70,22 @@ public final class HotkeyListener {
             return false
         default: return false
         }
-        guard !isPaused, event.getIntegerValueField(.eventSourceUserData) != Paster.eventMark else {
+        guard !isPaused, event.getIntegerValueField(.eventSourceUserData) != FrontmostApp.eventMark
+        else {
             return false
         }
-        let outcome = interpreter.handle(
+        return press(
             KeyEvent(
                 kind: kind,
                 keyCode: event.getIntegerValueField(.keyboardEventKeycode),
                 flags: event.flags,
                 isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             ))
+    }
+
+    @discardableResult
+    public func press(_ key: KeyEvent) -> Bool {
+        let outcome = interpreter.handle(key)
         if let action = outcome.action { onAction(action) }
         return outcome.swallow
     }

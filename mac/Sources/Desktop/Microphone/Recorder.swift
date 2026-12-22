@@ -24,12 +24,13 @@ public final class Recorder {
 
     public var onEvent: (Event) -> Void = { _ in }
     public var levels: SoundLevels { microphone.levels }
-    private let microphone = Microphone()
+    private let microphone: Microphone
     private let silenceCheck = Delay()
     private var current: UInt64?
     private let commands: AsyncStream<Command>.Continuation
 
-    public init() {
+    public init(source: SoundSource) {
+        microphone = Microphone(source: source)
         let (stream, commands) = AsyncStream.makeStream(of: Command.self)
         self.commands = commands
         Task { [weak self] in

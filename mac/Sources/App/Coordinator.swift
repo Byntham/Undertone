@@ -15,9 +15,9 @@ final class Coordinator: EffectHandler {
     let preferences: Preferences
     let hotkeys: HotkeyListener
     let updates: Updates
-    let sounds = Sounds()
-    let paster = Paster()
-    private let recorder = Recorder()
+    let sounds: Sounds
+    let paster: Paster
+    private let recorder: Recorder
     private var onlyCopied = false
     private var attention = Attention.idle
     private let toast = Toast()
@@ -26,11 +26,14 @@ final class Coordinator: EffectHandler {
 
     init(
         engine: Engine, preferences: Preferences, updates: Updates,
-        perform: @escaping (MenuBar.Command) -> Void
+        surroundings: Surroundings, perform: @escaping (MenuBar.Command) -> Void
     ) {
         self.engine = engine
         self.preferences = preferences
         self.updates = updates
+        sounds = Sounds(isMuted: surroundings.isTestCopy)
+        paster = Paster(into: surroundings.destination)
+        recorder = Recorder(source: surroundings.microphone)
         library = Library(engine: engine)
         hotkeys = HotkeyListener(bindings: preferences.choices.bindings)
         recordingWindow = RecordingWindow(levels: recorder.levels, preferences: preferences) {

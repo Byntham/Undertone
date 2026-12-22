@@ -33,7 +33,10 @@ public final class Sounds {
     public var volume: Float = 1
     private var players: [Moment: AVAudioPlayer] = [:]
 
-    public init() {
+    private let isMuted: Bool
+
+    public init(isMuted: Bool) {
+        self.isMuted = isMuted
         for moment in Moment.allCases {
             do {
                 let player = try AVAudioPlayer(data: moment.tone.wave())
@@ -46,7 +49,8 @@ public final class Sounds {
     }
 
     public func play(_ moment: Moment) {
-        guard volume > 0, let player = players[moment] else { return }
+        if isMuted { Log.note("sound \(moment)") }
+        guard !isMuted, volume > 0, let player = players[moment] else { return }
         player.volume = volume
         player.currentTime = 0
         player.play()

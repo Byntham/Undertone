@@ -2,7 +2,7 @@ use std::path::Path;
 
 use undertone_core::dictation::Failure;
 use undertone_core::model::ProviderKind;
-use undertone_providers::{Antigravity, Cancel, Codex, Job, Provider, Setup};
+use undertone_providers::{Antigravity, Cancel, Codex, Job, Provider, Setup, Tools};
 
 pub(crate) struct Providers {
     antigravity: Antigravity,
@@ -10,10 +10,10 @@ pub(crate) struct Providers {
 }
 
 impl Providers {
-    pub(crate) fn inside(folder: &Path) -> Self {
+    pub(crate) fn inside(folder: &Path, tools: Tools) -> Self {
         Self {
-            antigravity: Antigravity::new(folder.join("antigravity")),
-            codex: Codex::new(folder.join("codex")),
+            antigravity: Antigravity::new(folder.join("antigravity"), tools.clone()),
+            codex: Codex::new(folder.join("codex"), tools),
         }
     }
 

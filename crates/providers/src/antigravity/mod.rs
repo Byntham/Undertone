@@ -18,7 +18,7 @@ use self::ledger::{Ledger, empty_folder};
 use self::protocol::{Initialized, PromptFinished, Update};
 use self::session::Session;
 use crate::rpc::{Connection, Dialect, Exchange, Signal};
-use crate::{Cancel, Job, Provider, Setup, executable};
+use crate::{Cancel, Job, Provider, Setup, Tools, executable};
 
 const SETUP_PATIENCE: Duration = Duration::from_secs(8);
 const HEARS_AUDIO: &[&str] = &[
@@ -31,6 +31,7 @@ const HEARS_AUDIO: &[&str] = &[
 #[derive(Debug)]
 pub struct Antigravity {
     workspace: PathBuf,
+    tools: Tools,
     ledger: Ledger,
     swept: Once,
     connection: Mutex<Option<Arc<Connection>>>,
@@ -38,11 +39,12 @@ pub struct Antigravity {
 }
 
 impl Antigravity {
-    pub fn new(workspace: PathBuf) -> Self {
+    pub fn new(workspace: PathBuf, tools: Tools) -> Self {
         Self {
-            ledger: Ledger::new(workspace.join("sessions")),
+            ledger: Ledger::new(workspace.join("sessions"), tools.clone()),
             swept: Once::new(),
             workspace,
+            tools,
             connection: Mutex::default(),
             ready: Mutex::default(),
         }
@@ -56,7 +58,7 @@ impl Antigravity {
         if let Some(connection) = current.as_ref().filter(|connection| connection.is_open()) {
             return Ok(Arc::clone(connection));
         }
-        let program = executable::find("agy").ok_or(Failure::ProviderMissing)?;
+        let program = self.tools.find("agy").ok_or(Failure::ProviderMissing)?;
         let folder = empty_folder(&self.workspace).map_err(|_| Failure::Unreachable)?;
         self.swept.call_once(|| {
             let (ledger, abandoned) = (self.ledger.clone(), self.ledger.recorded());

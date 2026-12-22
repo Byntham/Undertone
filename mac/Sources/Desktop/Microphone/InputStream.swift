@@ -1,7 +1,7 @@
 import CoreAudio
 import Foundation
 
-final class InputStream: Sendable {
+final class InputStream: SoundStream {
     typealias Receive = @Sendable ([Float], Double) -> Void
 
     private let device: AudioDeviceID

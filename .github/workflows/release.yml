@@ -44,6 +44,7 @@ jobs:
           : "${SIGNING_IDENTITY:?A release must use the shared certificate, or every Mac loses its permissions.}"
           mac/package
           mac/open-check
+          mac/dictation-check
           codesign -d -r- mac/dist/Undertone.app 2> /dev/null | grep -qF "$(cat mac/Resources/certificate)" \
             || { echo "This is not the certificate that installed apps trust."; exit 1; }
       - name: Sign the update

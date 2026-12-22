@@ -5,7 +5,7 @@ use std::{env, thread};
 use undertone_core::model::Model;
 use undertone_core::prompt;
 use undertone_core::vocabulary::Vocabulary;
-use undertone_providers::{Antigravity, Cancel, Codex, Job, Provider, Setup};
+use undertone_providers::{Antigravity, Cancel, Codex, Job, Provider, Setup, Tools};
 
 use crate::wav;
 
@@ -14,9 +14,15 @@ fn providers() -> Vec<(&'static str, Box<dyn Provider>)> {
     vec![
         (
             "Antigravity",
-            Box::new(Antigravity::new(workspace.join("antigravity"))),
+            Box::new(Antigravity::new(
+                workspace.join("antigravity"),
+                Tools::Installed,
+            )),
         ),
-        ("Codex", Box::new(Codex::new(workspace.join("codex")))),
+        (
+            "Codex",
+            Box::new(Codex::new(workspace.join("codex"), Tools::Installed)),
+        ),
     ]
 }
 

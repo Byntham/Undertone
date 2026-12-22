@@ -9,7 +9,7 @@ use undertone_core::dictation::{
     Dictation, Effect, Event, Failure, Moment, Route, TakeId, Verdict,
 };
 use undertone_core::model::ProviderKind;
-use undertone_providers::{Cancel, note};
+use undertone_providers::{Cancel, Tools, note};
 use undertone_storage::{Claim, Dictated, History, Outcome, Settings, SettingsFile};
 
 use crate::clock::{Clock, after, unix_milliseconds};
@@ -49,7 +49,11 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[uniffi::export]
 impl Engine {
     #[uniffi::constructor]
-    pub fn new(folder: String, shell: Arc<dyn Shell>) -> Result<Arc<Self>, StorageError> {
+    pub fn new(
+        folder: String,
+        tools: Option<String>,
+        shell: Arc<dyn Shell>,
+    ) -> Result<Arc<Self>, StorageError> {
         let folder = Path::new(&folder);
         let claim = Claim::on(folder)?;
         let settings_file = SettingsFile::inside(folder)?;
@@ -61,7 +65,10 @@ impl Engine {
         let shared = Arc::new(Shared {
             _claim: claim,
             shell,
-            providers: Providers::inside(folder),
+            providers: Providers::inside(
+                folder,
+                tools.map_or(Tools::Installed, |inside| Tools::Inside(inside.into())),
+            ),
             history,
             settings_file,
             settings: Mutex::new(settings),
