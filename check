@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+cargo fmt --all --check
+cargo run --locked --quiet --package repo-lint
+cargo clippy --locked --quiet --workspace --all-targets -- --deny warnings
+cargo test --locked --quiet --workspace
+
+if [[ "$(uname)" == Darwin ]]; then
+    cd mac
+    ./generate-bridge
+    xcrun swift-format lint --strict --recursive --configuration .swift-format Package.swift Sources Tests Tools
+    swift test --quiet --explicit-target-dependency-import-check error
+fi

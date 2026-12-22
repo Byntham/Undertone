@@ -1,12 +1,5 @@
-# Electron / TypeScript output
-electron/node_modules/
-electron/dist/
-electron/coverage/
-electron/release/
-electron/test-output/
-
-# Transient agent worktrees (a second checkout appears here during agent
-# runs — without this, git add -A would sweep in thousands of files)
-.claude/worktrees/
-
-
+/target/
+/mac/.build/
+/mac/Generated/
+/mac/dist/
+.DS_Store

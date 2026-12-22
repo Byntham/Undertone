@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -1)"
+app="dist/Undertone.app"
+
+./generate-bridge
+swift build --configuration release --quiet
+products="$(swift build --configuration release --show-bin-path)"
+
+rm -rf dist
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$products/Undertone" "$app/Contents/MacOS/Undertone"
+sed "s/VERSION/$version/" Resources/Info.plist > "$app/Contents/Info.plist"
+"$products/IconMaker" dist/Undertone.iconset
+iconutil --convert icns --output "$app/Contents/Resources/Undertone.icns" dist/Undertone.iconset
+rm -r dist/Undertone.iconset
+
+{ read -r identity && read -r keychain; } < <(./signing-identity)
+codesign --force --options runtime --timestamp=none --entitlements Resources/Undertone.entitlements \
+    --keychain "$keychain" --sign "$identity" "$app"
+codesign --verify --strict "$app"
+if otool -L "$app/Contents/MacOS/Undertone" | tail -n +2 | grep -vE '^\s+(/System/Library|/usr/lib)/'; then
+    echo "The app loads the libraries above from outside itself. Link them statically." >&2
+    exit 1
+fi
+echo "mac/$app"

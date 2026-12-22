@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+cargo build --quiet --release --package undertone-bridge
+rm -rf mac/Generated
+mkdir -p mac/Generated/FFI mac/Generated/Bridge mac/Generated/Library
+cp target/release/libundertone_bridge.a mac/Generated/Library/
+cargo run --quiet --package undertone-bindgen -- generate --library mac/Generated/Library/libundertone_bridge.a \
+    --language swift --no-format --out-dir mac/Generated/Bridge
+mv mac/Generated/Bridge/*.h mac/Generated/FFI/
+mv mac/Generated/Bridge/*.modulemap mac/Generated/FFI/module.modulemap
