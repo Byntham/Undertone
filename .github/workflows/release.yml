@@ -21,8 +21,12 @@ jobs:
         run: |
           tag="v$(mac/version)"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if gh release view "$tag" > /dev/null 2>&1; then
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          is_draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || true)"
+          if [[ "$is_draft" == false ]]; then
             echo "$tag is already released"
+          elif [[ "$newest" != "$GITHUB_SHA" ]]; then
+            echo "main has moved on, so its newest commit makes the release"
           else
             echo "is-new=true" >> "$GITHUB_OUTPUT"
           fi
@@ -36,6 +40,8 @@ jobs:
           : "${SIGNING_IDENTITY:?A release must use the shared certificate, or every Mac loses its permissions.}"
           mac/package
           mac/open-check
+          codesign -d -r- mac/dist/Undertone.app 2> /dev/null | grep -qF "$(cat mac/Resources/certificate)" \
+            || { echo "This is not the certificate that installed apps trust."; exit 1; }
       - if: steps.version.outputs.is-new
         env:
           UPDATE_KEY: ${{ secrets.UPDATE_KEY }}

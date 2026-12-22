@@ -14,7 +14,15 @@ Requires macOS 26 on Apple silicon and at least one of:
 Download the newest `Undertone-<version>.zip` from
 [Releases](https://github.com/Byntham/Undertone/releases), unzip it and move Undertone to
 Applications. It is not registered with Apple, so the first time macOS blocks it: open **System
-Settings → Privacy & Security** and click **Open Anyway**. After that Undertone updates itself.
+Settings → Privacy & Security** and click **Open Anyway**. After that Undertone updates itself, and it
+accepts only updates signed with its own key.
+
+To be sure a first download is genuine, compare its certificate with
+[`mac/Resources/certificate`](mac/Resources/certificate) before opening it:
+
+```sh
+codesign -dr- /Applications/Undertone.app
+```
 
 ## Build from source
 

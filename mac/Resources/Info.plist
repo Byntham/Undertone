@@ -24,6 +24,10 @@
     <string>https://github.com/Byntham/Undertone/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>DkZn4qkEA6fzjQcfW9IJl0X9tv9M/04bpeXel6kiLcM=</string>
+    <key>SURequireSignedFeed</key>
+    <true/>
+    <key>SUVerifyUpdateBeforeExtraction</key>
+    <true/>
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>

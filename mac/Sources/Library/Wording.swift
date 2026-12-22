@@ -60,3 +60,13 @@ extension Bridge.Settings {
         return main + " If it fails or is slow, they also go to \(backup.name)."
     }
 }
+
+extension Error {
+    public var plainReason: String {
+        switch self as? StorageError {
+        case .AlreadyRunning: "Undertone is already running."
+        case .Unavailable(let reason): reason
+        case nil: localizedDescription
+        }
+    }
+}

@@ -112,6 +112,7 @@ struct MainView: View {
                 library: coordinator.library, preferences: coordinator.preferences,
                 updates: UpdateControls(
                     version: Updates.currentVersion,
+                    problem: coordinator.updates.problem,
                     installsAutomatically: Binding(
                         get: { coordinator.updates.installsAutomatically },
                         set: { coordinator.updates.installsAutomatically = $0 }),

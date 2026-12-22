@@ -14,7 +14,7 @@ final class Coordinator: EffectHandler {
     let library: Library
     let preferences: Preferences
     let hotkeys: HotkeyListener
-    let updates = Updates()
+    let updates: Updates
     let sounds = Sounds()
     let paster = Paster()
     private let recorder = Recorder()
@@ -25,10 +25,12 @@ final class Coordinator: EffectHandler {
     private let menuBar: MenuBar
 
     init(
-        engine: Engine, preferences: Preferences, perform: @escaping (MenuBar.Command) -> Void
+        engine: Engine, preferences: Preferences, updates: Updates,
+        perform: @escaping (MenuBar.Command) -> Void
     ) {
         self.engine = engine
         self.preferences = preferences
+        self.updates = updates
         library = Library(engine: engine)
         hotkeys = HotkeyListener(bindings: preferences.choices.bindings)
         recordingWindow = RecordingWindow(levels: recorder.levels, preferences: preferences) {
@@ -42,7 +44,9 @@ final class Coordinator: EffectHandler {
             perform: perform)
         hotkeys.onAction = { engine.send(input: $0.input) }
         recorder.onEvent = { [weak self] in self?.receive($0) }
-        paster.onUndelivered = { [toast] in toast.showCopied() }
+        updates.isDictating = { [weak self] in self?.isDictating ?? false }
+        paster.onIdle = { [updates] in updates.dictationEnded() }
+        paster.onUndelivered = { [toast] in toast.show(.copied) }
         applyPreferences()
         Task { await SpeechDetector.warmUp() }
     }
@@ -87,7 +91,10 @@ final class Coordinator: EffectHandler {
         }
     }
 
+    private var isDictating: Bool { attention != .idle || paster.isBusy }
+
     private func deliver(_ recording: Recording) {
+        if !recording.isSavedWhole { toast.show(.partlySaved) }
         Task { [engine] in
             let heardSpeech = await recording.hasSpeech()
             engine.recorderFinished(
@@ -109,7 +116,7 @@ final class Coordinator: EffectHandler {
             case .copied:
                 onlyCopied = true
                 Log.note("copied, nowhere to paste")
-                toast.showCopied()
+                toast.show(.copied)
             }
         }
     }
@@ -120,6 +127,7 @@ final class Coordinator: EffectHandler {
         menuBar.show(screen)
         attention = screen.attention
         hotkeys.pay(attention)
+        updates.dictationEnded()
     }
 
     func play(_ cue: Cue) {

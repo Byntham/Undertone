@@ -2,15 +2,18 @@ import AppKit
 import Bridge
 import Clock
 import Desktop
+import Library
 import MenuBar
 import Preferences
 import SwiftUI
+import Updates
 import Welcome
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let navigation = Navigation()
     private let access = Access()
+    private let updates = Updates()
     private let recheck = Delay()
     private var coordinator: Coordinator?
     private var window: NSWindow?
@@ -19,16 +22,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         do {
             let place = try Place.current()
             Log.open(in: place.logs)
+            updates.start()
             let shell = EngineShell { [weak self] in self?.coordinator }
             let engine = try Engine(folder: place.data.path(percentEncoded: false), shell: shell)
             let coordinator = Coordinator(
-                engine: engine, preferences: Preferences(defaults: place.defaults)
+                engine: engine, preferences: Preferences(defaults: place.defaults), updates: updates
             ) {
                 [weak self] in self?.perform($0)
             }
             self.coordinator = coordinator
             coordinator.hotkeys.start()
-            coordinator.updates.start()
             watchAccess()
             refreshAccess()
             Task { await coordinator.library.refreshProviders() }
@@ -42,8 +45,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 coordinator.preferences.choices.finishedWelcome = false
                 openWindow()
             }
+        } catch StorageError.AlreadyRunning {
+            NSApp.terminate(nil)
         } catch {
-            NSAlert(error: error).runModal()
+            offerWayOut(of: error)
+        }
+    }
+
+    private func offerWayOut(of error: any Error) {
+        Log.note("could not open: \(error.plainReason)")
+        let alert = NSAlert()
+        alert.messageText = "Undertone can’t open its saved data"
+        alert.informativeText =
+            "Nothing was deleted. A newer version may fix this.\n\n\(error.plainReason)"
+        alert.addButton(withTitle: "Check for Updates")
+        alert.addButton(withTitle: "Quit")
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn {
+            updates.check()
+        } else {
             NSApp.terminate(nil)
         }
     }

@@ -98,7 +98,7 @@ public final class Library {
             try work()
             problem = nil
         } catch {
-            problem = "Undertone couldn’t save that: \(error.localizedDescription)"
+            problem = "Undertone couldn’t save that: \(error.plainReason)"
         }
     }
 }

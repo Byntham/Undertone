@@ -15,6 +15,8 @@ public final class Paster {
     private static let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
 
     public var onUndelivered: () -> Void = {}
+    public var onIdle: () -> Void = {}
+    public var isBusy: Bool { isDelivering || !waiting.isEmpty }
     private let pasteboard = NSPasteboard.general
     private let reading = Delay()
     private var waiting: [(text: String, report: (Outcome) -> Void)] = []
@@ -88,6 +90,7 @@ public final class Paster {
             }
             isDelivering = false
             pasteNext()
+            if !isBusy { onIdle() }
         }
     }
 

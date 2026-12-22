@@ -148,3 +148,21 @@ fn one_damaged_recording_neither_blocks_the_rest_nor_disappears() {
     assert!(history.recording(TakeId(2)).exists());
     assert_eq!(history.newest_first().unwrap()[0].take, 3);
 }
+
+#[test]
+fn a_whole_copy_left_by_a_crash_replaces_the_damaged_recording() {
+    let folder = tempfile::tempdir().unwrap();
+    let history = History::inside(folder.path()).unwrap();
+    let copy = folder.path().join("history/rewritten-1.wav");
+    fs::write(history.recording(TakeId(1)), interrupted_recording(900)).unwrap();
+    fs::write(&copy, interrupted_recording(4_600)).unwrap();
+    history.recover_interrupted().unwrap();
+    assert_eq!(
+        history.newest_first().unwrap()[0].length_milliseconds,
+        4_600
+    );
+    assert!(!copy.exists());
+    fs::write(&copy, "").unwrap();
+    history.remove(TakeId(1)).unwrap();
+    assert!(!copy.exists());
+}

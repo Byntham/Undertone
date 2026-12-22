@@ -132,7 +132,10 @@ public struct SettingsPane: View {
                 Button("Reset Position") { preferences.choices.windowSpots = [:] }
                     .disabled(preferences.choices.windowSpots.isEmpty)
             }
-            Row("Updates", detail: "This is version \(updates.version).") {
+            Row(
+                "Updates", detail: updates.problem ?? "This is version \(updates.version).",
+                isWarning: updates.problem != nil
+            ) {
                 Button("Check Now", action: updates.check)
             }
             Row("Install updates automatically", detail: "When Undertone quits.") {

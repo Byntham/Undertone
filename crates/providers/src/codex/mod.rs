@@ -193,11 +193,8 @@ fn close(thread: &Thread) {
 }
 
 fn whole_answer(parts: String, last: Option<String>) -> Option<String> {
-    match last {
-        Some(last) if last.starts_with(parts.trim_end()) => Some(last),
-        Some(last) => Some(parts + &last),
-        None => (!parts.is_empty()).then_some(parts),
-    }
+    let answer = parts + &last.unwrap_or_default();
+    (!answer.is_empty()).then_some(answer)
 }
 
 fn started_turn(reply: &Value) -> Option<String> {
@@ -240,8 +237,8 @@ mod tests {
         assert_eq!(answer("", Some("All.")).as_deref(), Some("All."));
         assert_eq!(answer("One. ", Some("Two.")).as_deref(), Some("One. Two."));
         assert_eq!(
-            answer("One. ", Some("One. Two.")).as_deref(),
-            Some("One. Two.")
+            answer("No. ", Some("No. Cancel it.")).as_deref(),
+            Some("No. No. Cancel it.")
         );
         assert_eq!(answer("One.", None).as_deref(), Some("One."));
         assert_eq!(answer("", None), None);

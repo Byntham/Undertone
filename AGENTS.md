@@ -30,8 +30,8 @@ New behaviour in the dictation flow starts as an event or effect in
 - `mac/open-check` opens the packaged app with data saved by each version in `mac/SavedData`. When a
   release changes what is saved, add a folder for the version before it; never edit an old one.
 - To release, raise `version` in `Cargo.toml` and merge. `release.yml` builds, signs, opens and
-  publishes it, and installed apps offer the update. Never replace the signing certificate or the update key:
-  Macs would lose their permissions, or refuse every later update.
+  publishes it, and installed apps offer the update. It refuses a different signing certificate or
+  update key, because Macs would lose their permissions or refuse every later update.
 - Prove a change in the real app with the `verify-undertone` skill.
 
 ## Rules

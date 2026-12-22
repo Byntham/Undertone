@@ -6,6 +6,7 @@ public enum MicrophoneError: Error {
 
 public struct Recording: Sendable {
     public let take: UInt64
+    public let isSavedWhole: Bool
     let samples: [Float]
 
     public var milliseconds: UInt64 {
@@ -59,7 +60,9 @@ actor Microphone {
         self.session = nil
         let held = ContinuousClock.now - session.started
         levels.clear()
-        let recording = Recording(take: session.take, samples: session.file.close())
+        let saved = session.file.close()
+        let recording = Recording(
+            take: session.take, isSavedWhole: saved.isSavedWhole, samples: saved.samples)
         Log.note(
             """
             microphone \(session.device): held \(held / .milliseconds(1)) ms, \

@@ -131,7 +131,7 @@ func drawEveryScreen() throws {
         SettingsPane(
             library: gallery.library, preferences: gallery.preferences,
             updates: UpdateControls(
-                version: "2.0.0", installsAutomatically: .constant(false), check: {})
+                version: "2.0.0", problem: nil, installsAutomatically: .constant(false), check: {})
         ) {})
     try gallery.draw(
         "welcome", size: CGSize(width: 860, height: 660),

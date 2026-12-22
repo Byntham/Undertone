@@ -33,7 +33,7 @@ let package = Package(
         .target(name: "Clock", swiftSettings: strict),
         .target(
             name: "Updates",
-            dependencies: [.product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["Desktop", .product(name: "Sparkle", package: "Sparkle")],
             swiftSettings: strict
         ),
         .target(name: "Library", dependencies: ["Bridge", "Clock"], swiftSettings: strict),

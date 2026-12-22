@@ -128,13 +128,16 @@ pub enum ProviderStatus {
 
 #[derive(Debug, uniffi::Error)]
 pub enum StorageError {
+    AlreadyRunning,
     Unavailable { reason: String },
 }
 
 impl std::fmt::Display for StorageError {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Self::Unavailable { reason } = self;
-        out.write_str(reason)
+        match self {
+            Self::AlreadyRunning => out.write_str("Undertone is already running."),
+            Self::Unavailable { reason } => out.write_str(reason),
+        }
     }
 }
 
@@ -142,6 +145,9 @@ impl std::error::Error for StorageError {}
 
 impl From<std::io::Error> for StorageError {
     fn from(error: std::io::Error) -> Self {
+        if error.kind() == std::io::ErrorKind::ResourceBusy {
+            return Self::AlreadyRunning;
+        }
         Self::Unavailable {
             reason: error.to_string(),
         }

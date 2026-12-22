@@ -79,23 +79,25 @@ final class RecordingFile: Sendable {
         state.withLock { Int(Double($0.silentLead) / Self.sampleRate * 1_000) }
     }
 
-    func close() -> [Float] {
+    func close() -> (samples: [Float], isSavedWhole: Bool) {
         state.withLock { state in
             state.file = nil
-            if state.isIncomplete { rewrite(state.samples) }
-            return state.samples
+            let isSavedWhole = !state.isIncomplete || rewrite(state.samples)
+            return (state.samples, isSavedWhole)
         }
     }
 
-    private func rewrite(_ samples: [Float]) {
+    private func rewrite(_ samples: [Float]) -> Bool {
         do {
-            guard let whole = Self.buffer(of: samples, rate: Self.sampleRate) else { return }
+            guard let whole = Self.buffer(of: samples, rate: Self.sampleRate) else { return false }
             let replacement = url.deletingLastPathComponent()
                 .appending(path: "rewritten-\(url.lastPathComponent)")
             try Self.write(whole, to: replacement)
             _ = try FileManager.default.replaceItemAt(url, withItemAt: replacement)
+            return true
         } catch {
             Log.note("the recording on disk is incomplete: \(error.localizedDescription)")
+            return false
         }
     }
 

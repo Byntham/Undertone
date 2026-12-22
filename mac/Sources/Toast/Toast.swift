@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 @Observable
 private final class ToastState {
+    var message = Toast.Message.copied
     var isVisible = false
 }
 
@@ -14,11 +15,11 @@ private struct ToastView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "doc.on.clipboard").font(.system(size: 18)).foregroundStyle(
+            Image(systemName: state.message.symbol).font(.system(size: 18)).foregroundStyle(
                 .secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Copied to clipboard").font(.system(size: 13, weight: .semibold))
-                Text("Nowhere to paste it. Press ⌘V where you want it.")
+                Text(state.message.title).font(.system(size: 13, weight: .semibold))
+                Text(state.message.detail)
                     .font(.system(size: 12)).foregroundStyle(.secondary)
             }
         }
@@ -35,6 +36,31 @@ private struct ToastView: View {
 
 @MainActor
 public final class Toast {
+    public enum Message {
+        case copied, partlySaved
+
+        var symbol: String {
+            switch self {
+            case .copied: "doc.on.clipboard"
+            case .partlySaved: "externaldrive.badge.exclamationmark"
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .copied: "Copied to clipboard"
+            case .partlySaved: "Part of that recording was lost"
+            }
+        }
+
+        var detail: String {
+            switch self {
+            case .copied: "Nowhere to paste it. Press ⌘V where you want it."
+            case .partlySaved: "This Mac couldn’t save it. Is the disk full?"
+            }
+        }
+    }
+
     private static let size = CGSize(width: 420, height: 116)
     private let state = ToastState()
     private let panel: FloatingPanel
@@ -45,7 +71,8 @@ public final class Toast {
         panel.ignoresMouseEvents = true
     }
 
-    public func showCopied() {
+    public func show(_ message: Message) {
+        state.message = message
         guard let area = NSScreen.main?.visibleFrame else { return }
         panel.setFrameOrigin(
             CGPoint(x: area.midX - Self.size.width / 2, y: area.maxY - Self.size.height + 14))

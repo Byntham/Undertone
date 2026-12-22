@@ -82,7 +82,11 @@ impl History {
 
     pub fn remove(&self, take: TakeId) -> io::Result<()> {
         let _writing = self.write();
-        for path in [self.recording(take), self.details(take)] {
+        for path in [
+            self.recording(take),
+            self.rewritten(take),
+            self.details(take),
+        ] {
             match fs::remove_file(path) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
                 Ok(()) | Err(_) => {}
@@ -115,12 +119,27 @@ impl History {
             }
         }
         for take in self.takes()? {
+            self.adopt_rewritten(take).ok();
             let is_known = matches!(self.find(take), Ok(Some(_)));
             if !is_known && self.recording(take).is_file() {
                 self.recover(take).ok();
             }
         }
         Ok(())
+    }
+
+    fn adopt_rewritten(&self, take: TakeId) -> io::Result<()> {
+        let (rewritten, original) = (self.rewritten(take), self.recording(take));
+        if fs::metadata(&rewritten)?.len() > fs::metadata(&original).map_or(0, |found| found.len())
+        {
+            fs::rename(rewritten, original)
+        } else {
+            fs::remove_file(rewritten)
+        }
+    }
+
+    fn rewritten(&self, take: TakeId) -> PathBuf {
+        self.folder.join(format!("rewritten-{}.wav", take.0))
     }
 
     fn recover(&self, take: TakeId) -> io::Result<()> {
