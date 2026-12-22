@@ -18,6 +18,11 @@ iconutil --convert icns --output "$app/Contents/Resources/Undertone.icns" dist/U
 rm -r dist/Undertone.iconset
 
 { read -r identity && read -r keychain; } < <(./signing-identity)
+searched=()
+while read -r listed; do searched+=("$listed"); done \
+    < <(security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//')
+trap 'security list-keychains -d user -s "${searched[@]}"' EXIT
+security list-keychains -d user -s "${searched[@]}" "$keychain"
 codesign --force --options runtime --timestamp=none --entitlements Resources/Undertone.entitlements \
     --keychain "$keychain" --sign "$identity" "$app"
 codesign --verify --strict "$app"
