@@ -1,0 +1,8 @@
+{
+  "primary": { "provider": "Codex", "model": "gpt-6.3-astra", "reasoning": "medium" },
+  "fallback": null,
+  "vocabulary": [
+    { "Word": "Undertone" },
+    { "Replacement": { "from": "jason", "to": "JSON" } }
+  ]
+}

@@ -35,6 +35,7 @@ jobs:
         run: |
           : "${SIGNING_IDENTITY:?A release must use the shared certificate, or every Mac loses its permissions.}"
           mac/package
+          mac/open-check
       - if: steps.version.outputs.is-new
         env:
           UPDATE_KEY: ${{ secrets.UPDATE_KEY }}

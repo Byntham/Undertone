@@ -16,12 +16,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        Log.open()
         do {
-            let folder = try Self.folder()
+            let place = try Place.current()
+            Log.open(in: place.logs)
             let shell = EngineShell { [weak self] in self?.coordinator }
-            let engine = try Engine(folder: folder.path(percentEncoded: false), shell: shell)
-            let coordinator = Coordinator(engine: engine, preferences: Preferences()) {
+            let engine = try Engine(folder: place.data.path(percentEncoded: false), shell: shell)
+            let coordinator = Coordinator(
+                engine: engine, preferences: Preferences(defaults: place.defaults)
+            ) {
                 [weak self] in self?.perform($0)
             }
             self.coordinator = coordinator
@@ -30,6 +32,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             watchAccess()
             refreshAccess()
             Task { await coordinator.library.refreshProviders() }
+            let library = coordinator.library
+            Log.note(
+                """
+                ready with \(library.dictations.count) dictations \
+                and \(library.settings.vocabulary.count) vocabulary entries
+                """)
             if !coordinator.preferences.choices.finishedWelcome || !access.accessibility {
                 coordinator.preferences.choices.finishedWelcome = false
                 openWindow()
@@ -53,16 +61,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-    }
-
-    private static func folder() throws -> URL {
-        if let chosen = ProcessInfo.processInfo.environment["UNDERTONE_FOLDER"] {
-            return URL(filePath: chosen)
-        }
-        return try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
-            create: true
-        ).appending(path: "Undertone")
     }
 
     private func watchAccess() {

@@ -3,8 +3,7 @@ import Foundation
 public enum Log {
     private static let largest = 1_000_000
 
-    public static func open() {
-        let folder = URL.libraryDirectory.appending(path: "Logs/Undertone")
+    public static func open(in folder: URL) {
         let file = folder.appending(path: "undertone.log").path(percentEncoded: false)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let size = try? FileManager.default.attributesOfItem(atPath: file)[.size] as? Int

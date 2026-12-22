@@ -52,3 +52,11 @@ extension ProviderStatus {
         }
     }
 }
+
+extension Bridge.Settings {
+    public var routing: String {
+        let main = "Recordings go to \(primary.provider.name)."
+        guard let backup = fallback?.provider, backup != primary.provider else { return main }
+        return main + " If it fails or is slow, they also go to \(backup.name)."
+    }
+}

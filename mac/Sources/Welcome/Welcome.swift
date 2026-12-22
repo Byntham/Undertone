@@ -62,12 +62,9 @@ public struct Welcome: View {
                 }
                 Card("Model") {
                     ForEach(ProviderKind.all, id: \.self, content: provider)
-                    Text(
-                        "Recordings go to Antigravity. If it fails or is slow, they also go to Codex. "
-                            + "You can change both in Settings."
-                    )
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("\(library.settings.routing) You can change this in Settings.")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if access.accessibility, access.microphone { tryIt }
                 Button("Start Using Undertone", action: finish)

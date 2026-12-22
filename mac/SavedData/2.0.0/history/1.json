@@ -1,0 +1,9 @@
+{
+  "take": 1,
+  "recorded_at_milliseconds": 4102444800000,
+  "length_milliseconds": 1200,
+  "outcome": "Transcribed",
+  "text": "Saved by an earlier version.",
+  "model": "gpt-6.3-astra",
+  "app": "Notes"
+}

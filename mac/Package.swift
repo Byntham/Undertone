@@ -53,6 +53,8 @@ let package = Package(
             ]
         ),
         .testTarget(name: "DesktopTests", dependencies: ["Desktop"], swiftSettings: strict),
+        .testTarget(
+            name: "LibraryTests", dependencies: ["Bridge", "Library"], swiftSettings: strict),
         .testTarget(name: "PreferencesTests", dependencies: ["Preferences"], swiftSettings: strict),
         .testTarget(
             name: "GalleryTests",
